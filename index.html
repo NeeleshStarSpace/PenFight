@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Pen Fight</title>
+<meta name="claude:search" content="Pen Fight is a 2D cartoon pen-flicking game for phones and computers. You drag back and release to flick your pen across a classroom desk and knock the other pen off the edge. It has five playgrounds, pen upgrades like grips and weight bought with coins, a solo mode against an NPC and a pass-the-phone mode for two friends. Also called pen flick, desk pen battle or pen fight.">
+<style>
+:root{--ink:#1d2a44;--paper:#fff4d6;--paper2:#ffe7a3;--red:#ff5a5f;--blue:#3a86ff;--green:#2ec4b6;--yellow:#ffd23f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#27324d;color:var(--ink);font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif}
+#app{position:fixed;inset:0;user-select:none;-webkit-user-select:none}
+canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hidden{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{display:block;width:100%;padding:12px 16px;margin:10px 0;background:var(--yellow);border:4px solid var(--ink);border-radius:16px;box-shadow:0 5px 0 var(--ink);font-weight:800;font-size:18px;letter-spacing:.3px;transition:transform .08s,box-shadow .08s}
+.btn:active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.blue{background:var(--blue);color:#fff}.btn.green{background:var(--green)}.btn.red{background:var(--red);color:#fff}.btn.plain{background:#fff}.btn.small{display:inline-block;width:auto;padding:8px 14px;font-size:15px;margin:6px 6px 6px 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+<canvas id="game"></canvas>
+
+<style>
+#hud{position:absolute;left:0;right:0;top:0;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:8px 10px;pointer-events:none}
+#hud>*{pointer-events:auto}
+.hbtn{width:44px;height:44px;border-radius:14px;border:3px solid var(--ink);background:var(--paper);box-shadow:0 4px 0 var(--ink);font-size:20px;font-weight:800;line-height:1}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;background:var(--paper);border:3px solid var(--ink);border-radius:999px;box-shadow:0 3px 0 var(--ink);font-weight:800}
+#score{display:flex;align-items:center;gap:8px;background:var(--paper);border:3px solid var(--ink);border-radius:18px;box-shadow:0 4px 0 var(--ink);padding:5px 10px;font-weight:800;font-size:15px;pointer-events:none;flex:1;min-width:0;max-width:420px;justify-content:space-between}
+#score .side{display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden}
+#score .side b{overflow:hidden;text-overflow:ellipsis;max-width:18vw}
+@media (max-width:480px){#score{font-size:13px;gap:4px;padding:5px 7px}.pip{width:11px;height:11px;margin:0 1px}#hCoinChip{padding:4px 9px}.hbtn{width:40px;height:40px}}
+#score .mid{font-size:12px;opacity:.7;text-align:center;line-height:1.1}
+.pip{display:inline-block;width:14px;height:14px;border-radius:50%;border:3px solid var(--ink);background:#fff;margin:0 2px}
+.pip.on{background:var(--red)}
+#score .turn b{color:var(--red)}
+#msg{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);max-width:92vw;padding:9px 16px;background:var(--paper);border:3px solid var(--ink);border-radius:999px;box-shadow:0 4px 0 var(--ink);font-weight:800;text-align:center;pointer-events:none}
+#banner{position:absolute;left:0;right:0;top:38%;text-align:center;font-size:clamp(34px,9vw,72px);font-weight:900;color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-shadow:0 6px 0 var(--ink);pointer-events:none;animation:pop 1.3s ease-out forwards}
+@keyframes pop{0%{transform:scale(.3) rotate(-6deg);opacity:0}18%{transform:scale(1.15) rotate(2deg);opacity:1}30%{transform:scale(1)}80%{opacity:1}100%{transform:scale(1.05);opacity:0}}
+.float{position:absolute;font-weight:900;font-size:26px;color:#fff;-webkit-text-stroke:2px var(--ink);paint-order:stroke fill;pointer-events:none;animation:rise 1.4s ease-out forwards;transform:translate(-50%,-50%)}
+.float.bad{color:var(--red)}
+@keyframes rise{0%{opacity:0;margin-top:0}15%{opacity:1}100%{opacity:0;margin-top:-70px}}
+</style>
+<div id="hud" class="hidden">
+  <button id="hBack" class="hbtn" aria-label="Back to menu">&#9776;</button>
+  <div id="score">
+    <div class="side" id="s0"><b id="n0">You</b><span id="p0"></span></div>
+    <div class="mid" id="roundLbl">Round 1</div>
+    <div class="side" id="s1"><span id="p1"></span><b id="n1">NPC</b></div>
+  </div>
+  <div class="chip" id="hCoinChip">&#129689; <span id="hCoins">0</span></div>
+</div>
+<div id="msg" class="hidden"></div>
+<div id="floats"></div>
+
+<style>
+.screen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto;background:radial-gradient(circle at 20% 15%,#3d4d7a 0,#27324d 60%);}
+.panel{width:100%;max-width:520px;max-height:100%;overflow:auto;background:var(--paper);border:4px solid var(--ink);border-radius:24px;box-shadow:0 8px 0 var(--ink);padding:18px 18px 12px;background-image:repeating-linear-gradient(transparent 0 27px,rgba(58,134,255,.22) 27px 29px)}
+.logo{font-size:clamp(40px,11vw,60px);font-weight:900;line-height:.95;text-align:center;color:var(--red);-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-shadow:0 5px 0 var(--ink);transform:rotate(-2deg);margin:4px 0 6px}
+.logo span{color:var(--blue)}
+.tag{text-align:center;margin:0 0 10px;font-weight:700;opacity:.85}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+h2{margin:2px 0 8px;font-size:26px}
+.sub{font-size:14px;opacity:.8;margin:0 0 8px;font-weight:600}
+.sw{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.sw button{width:36px;height:36px;border-radius:50%;border:3px solid var(--ink);box-shadow:0 3px 0 var(--ink)}
+.sw button.sel{outline:4px solid var(--blue);outline-offset:2px}
+input[type=text],input[type=password],input[type=number],textarea{font:inherit;padding:9px 12px;border:3px solid var(--ink);border-radius:12px;background:#fff;width:100%}
+textarea{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;min-height:240px}
+#penPrev{width:100%;height:auto;aspect-ratio:360/130;background:#e0a96d;border:4px solid var(--ink);border-radius:16px;touch-action:none;display:block}
+.stat{display:flex;justify-content:space-between;font-weight:700;padding:4px 2px;border-bottom:2px dashed rgba(29,42,68,.25)}
+.card{display:flex;gap:12px;align-items:center;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:10px;margin:10px 0;box-shadow:0 4px 0 var(--ink)}
+.card canvas{width:120px;height:78px;border:3px solid var(--ink);border-radius:10px;flex:none;background:#ccc}
+.card .info{flex:1;min-width:0}.card .info b{font-size:17px}.card .info small{display:block;opacity:.75;font-weight:600}
+.card.sel{outline:4px solid var(--green)}
+.card .btn{margin:6px 0 0;padding:7px 10px;font-size:15px}
+.big{font-size:21px}
+.note{font-size:13px;opacity:.75;font-weight:600;margin:6px 0 10px}
+.good{color:#0a8f57}.badc{color:#d12a3a}
+</style>
+<section id="menu" class="screen">
+  <div class="panel">
+    <div class="logo">PEN <span>FIGHT</span></div>
+    <p class="tag">Flick your pen. Knock theirs off the desk.</p>
+    <div class="row" style="justify-content:center"><div class="chip big">&#129689; <b id="mCoins">0</b> coins</div></div>
+    <button class="btn blue" id="bFriend">Play with a Friend (same phone)</button>
+    <button class="btn red" id="bNpc">Play vs NPC (Hard)</button>
+    <button class="btn green" id="bOnline">Play Online (friend, 1v1)</button>
+    <button class="btn plain" id="bBoard">&#127942; Leaderboard</button>
+    <div class="row">
+      <button class="btn green small" id="bGarage">&#9998; Garage</button>
+      <button class="btn green small" id="bGrounds">&#127979; Playgrounds</button>
+      <button class="btn plain small" id="bHow">How to play</button>
+    </div>
+    <div class="row"><span class="note" id="mStats"></span><span><button class="btn plain small" id="bSound">Sound: on</button><button class="btn plain small" id="bAdmin">Admin</button></span></div>
+  </div>
+</section>
+
+<style>
+.code{font-size:54px;font-weight:900;letter-spacing:10px;text-align:center;background:#fff;border:4px dashed var(--ink);border-radius:16px;padding:8px 0 8px 10px;margin:8px 0}
+#oNote,#oMsg{font-weight:700;margin:6px 0}
+</style>
+<section id="online" class="screen hidden">
+  <div class="panel">
+    <h2>Play Online</h2>
+    <p id="oNote" class="note"></p>
+    <div id="oAuth" class="hidden">
+      <p class="sub">Make an account (or log in) so your coins and pens follow you to any phone.</p>
+      <input id="oUser" type="text" placeholder="Username" maxlength="16" autocomplete="username" autocapitalize="off" style="margin-bottom:8px">
+      <input id="oPass" type="password" placeholder="Password" maxlength="64" autocomplete="current-password">
+      <div class="row"><button class="btn blue small" id="oLogin">Log in</button><button class="btn green small" id="oReg">Make account</button></div>
+    </div>
+    <div id="oLobby" class="hidden">
+      <div class="row"><b id="oHello"></b><div class="chip">&#129689; <b id="oCoins">0</b></div></div>
+      <button class="btn blue" id="oCreate">Make a room</button>
+      <p class="sub" style="margin-top:12px">Or join a friend's room with their 4 letter code:</p>
+      <div class="row" style="flex-wrap:nowrap"><input id="oCode2" type="text" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;font-weight:900;letter-spacing:4px"><button class="btn red small" id="oJoin" style="margin:0">Join</button></div>
+      <button class="btn plain small" id="oLogout" style="margin-top:12px">Log out</button>
+    </div>
+    <div id="oWait" class="hidden">
+      <p class="sub">Tell your friend this code:</p>
+      <div class="code" id="oCode">----</div>
+      <p class="tag" id="oPlayers"></p>
+      <button class="btn plain" id="oLeave">Leave room</button>
+    </div>
+    <p id="oMsg" class="badc"></p>
+    <button class="btn plain" data-go="menu">Back</button>
+  </div>
+</section>
+
+<style>
+.lb{width:100%;border-collapse:collapse;background:#fff;border:3px solid var(--ink);border-radius:14px;overflow:hidden;font-weight:700}
+.lb th{background:var(--yellow);text-align:left;padding:6px 8px;font-size:13px;border-bottom:3px solid var(--ink)}
+.lb td{padding:7px 8px;border-bottom:2px dashed rgba(29,42,68,.2)}
+.lb td.n{max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb tr.me td{background:#d9f3ee}
+.lb td.r{width:44px;font-size:18px}
+</style>
+<section id="board" class="screen hidden">
+  <div class="panel">
+    <div class="row"><h2>Leaderboard</h2><button class="btn plain small" id="bRefresh" style="margin:0">Refresh</button></div>
+    <p class="sub">Every round you win in an online match gives you points. Tournament wins will give points too.</p>
+    <p id="bNote" class="note"></p>
+    <table class="lb" id="bTable"><thead><tr><th>#</th><th>Player</th><th>Points</th><th>Matches W-L</th></tr></thead><tbody id="bRows"></tbody></table>
+    <p id="bMe" class="sub" style="margin-top:8px"></p>
+    <button class="btn blue" data-go="menu">Back</button>
+  </div>
+</section>
+
+<section id="how" class="screen hidden">
+  <div class="panel">
+    <h2>How to play</h2>
+    <p><b>1.</b> It is turn by turn. On your turn, put a finger anywhere and <b>drag backwards</b> (like a slingshot). Let go to flick your pen the other way.</p>
+    <p><b>Tip:</b> you can hit the pen from <b>any part</b>. Touch the pen at the tip, the middle or the cap end, then drag back. The spot you touch decides how the pen spins. Touch away from the pen to hit its middle.</p>
+    <p><b>2.</b> A longer drag means a stronger flick. Hit the other pen so it slides off the desk.</p>
+    <p><b>3.</b> Win rounds to win the match. Each round you win gives you coins, and each round you lose costs a few.</p>
+    <p><b>Online:</b> make an account, make a room, and tell your friend the 4 letter code. Your friend joins on their own phone.</p>
+    <p><b>4.</b> Spend coins in the <b>Garage</b> on grips (they make your pen drift and slow it down) and on weight (heavier pens are harder to push). Spend them on <b>Playgrounds</b> to unlock new places to fight.</p>
+    <button class="btn blue" data-go="menu">Got it</button>
+  </div>
+</section>
+
+<section id="garage" class="screen hidden">
+  <div class="panel">
+    <div class="row"><h2>Garage</h2><div class="chip">&#129689; <b id="gCoins">0</b></div></div>
+    <canvas id="penPrev" width="720" height="260"></canvas>
+    <p class="sub">Drag a grip left or right to move it along the pen. Tap a grip to select it.</p>
+    <div id="gStats"></div>
+    <div id="gBtns"></div>
+    <label class="sub" for="pName">Your name</label>
+    <input id="pName" type="text" maxlength="12" autocomplete="off">
+    <div class="sub" style="margin-top:10px">Pen colour</div>
+    <div class="sw" id="swatches"></div>
+    <div class="row"><input id="pColor" type="color" style="width:60px;height:40px;border:3px solid var(--ink);border-radius:10px;padding:0"><span class="note">or pick any colour</span></div>
+    <button class="btn blue" data-go="menu" style="margin-top:14px">Done</button>
+  </div>
+</section>
+
+<section id="grounds" class="screen hidden">
+  <div class="panel">
+    <div class="row"><h2>Playgrounds</h2><div class="chip">&#129689; <b id="pCoins">0</b></div></div>
+    <p class="sub">Unlock them one after another with coins.</p>
+    <div id="pgList"></div>
+    <button class="btn blue" data-go="menu">Back</button>
+  </div>
+</section>
+
+<section id="result" class="screen hidden" style="background:rgba(20,28,48,.72)">
+  <div class="panel">
+    <div class="logo" id="rTitle" style="font-size:44px">YOU WIN!</div>
+    <p class="tag" id="rSub"></p>
+    <p class="tag good" id="rPts" style="margin-top:-6px"></p>
+    <div id="rList"></div>
+    <button class="btn blue" id="rAgain">Play again</button>
+    <button class="btn plain" data-go="menu">Menu</button>
+  </div>
+</section>
+
+<section id="admin" class="screen hidden">
+  <div class="panel">
+    <h2>Admin (developer)</h2>
+    <div id="aLock">
+      <p class="sub">Enter the admin PIN. The default PIN is in the settings below once you are in, so change it.</p>
+      <input id="aPin" type="password" inputmode="numeric" placeholder="PIN" autocomplete="off">
+      <button class="btn blue" id="aEnter">Enter</button>
+    </div>
+    <div id="aBody" class="hidden">
+      <p class="sub">All the numbers of the game live here: coins, prices, grips, pen size, playground physics and the NPC. Edit the text, press Save, and it applies at once.</p>
+      <textarea id="aText" spellcheck="false"></textarea>
+      <div class="row" style="margin-top:8px"><button class="btn green small" id="aSave">Save settings</button><button class="btn plain small" id="aReset">Reset to defaults</button></div>
+      <p id="aMsg" class="note"></p>
+      <div class="sub" style="margin-top:8px">Your player</div>
+      <div class="row"><input id="aCoins" type="number" style="width:140px"><button class="btn plain small" id="aSetCoins">Set my coins</button><button class="btn red small" id="aWipe">Reset my progress</button></div>
+    </div>
+    <button class="btn plain" data-go="menu" style="margin-top:10px">Back</button>
+  </div>
+</section>
+</div>
+
+<script>
+(() => {
+'use strict';
+/* ============================================================
+   PEN FIGHT  -  stage 1 build (one device: friend or NPC)
+   Everything you may want to tune is in DEFAULT_CONFIG below.
+   The Admin panel edits the same settings and saves them.
+   ============================================================ */
+const W = 1000, H = 640;                 // world size (portrait phones rotate the view)
+const DEFAULT_CONFIG = {
+  startCoins: 100,
+  roundsToWin: 2,                        // 2 = best of 3
+  turnLimit: 10,                         // flicks each before the "closest to the edge loses" rule
+  coins: { roundWonFriend: 5, roundWonNpc: 2, roundLost: -2 },
+  pen: { length: 170, radius: 9, mass: 1, maxSpeed: 1150, strikeSpin: 0.5, angDamp: 1.6, angFriction: 1.2, pullPixels: 130 },
+  upgrades: {
+    smallGrip: { cost: 70,  cover: 0.10, slow: 0.10, friction: 90,  drift: 110, max: 2 },
+    largeGrip: { cost: 140, cover: 0.30, slow: 0.30, friction: 220, drift: 260, max: 1 },
+    weight:    { cost: 50,  step: 0.05, max: 10 },
+    refundRate: 0.5
+  },
+  npc: { name: "NPC", color: "#3a86ff", aimErrorDeg: 4, powerError: 0.07, thinkSeconds: 0.9 },
+  friendColor: "#ff9f1c",
+  playgrounds: [
+    { name: "Classroom's Table",      unlock: 0,  friction: 520, bounce: 0.55, w: 780, h: 420, theme: "wood",  feel: "Wooden desk, normal grip" },
+    { name: "Classroom's Blackboard", unlock: 20, friction: 430, bounce: 0.55, w: 800, h: 410, theme: "board", feel: "Chalk dust, a bit slippery" },
+    { name: "Exam Paper",             unlock: 30, friction: 800, bounce: 0.45, w: 720, h: 470, theme: "paper", feel: "High grip, pens stop fast" },
+    { name: "Principal's Desk",       unlock: 40, friction: 300, bounce: 0.60, w: 840, h: 440, theme: "desk",  feel: "Polished, very slippery" },
+    { name: "Creative Floor",         unlock: 50, friction: 520, bounce: 0.92, w: 880, h: 500, theme: "floor", feel: "Colourful and bouncy" }
+  ],
+  points: { roundWon: 1, tournamentWin: 5 },   // leaderboard points (online games only; the server reads roundWon)
+  adminPin: "1234"
+};
+
+/* ---------- storage ---------- */
+const KEY_SAVE = 'penfight.save.v1', KEY_CFG = 'penfight.config.v1';
+const sget = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const sset = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const sdel = k => { try { localStorage.removeItem(k); } catch (e) {} };
+function merge(base, over) {
+  if (over === undefined || over === null) return base;
+  if (Array.isArray(base) || typeof base !== 'object' || base === null) return over;
+  if (typeof over !== 'object' || Array.isArray(over)) return base;
+  const out = { ...base };
+  for (const k in over) out[k] = (k in base) ? merge(base[k], over[k]) : over[k];
+  return out;
+}
+let CFG = DEFAULT_CONFIG;
+try { const raw = sget(KEY_CFG); if (raw) CFG = merge(DEFAULT_CONFIG, JSON.parse(raw)); } catch (e) { CFG = DEFAULT_CONFIG; }
+
+function defaultSave() {
+  return { coins: CFG.startCoins, unlocked: [0], pg: 0, name: 'You', sound: true, wins: 0, losses: 0,
+           pen: { color: '#ff5a5f', grips: [], weight: 0 } };
+}
+let save = defaultSave();
+try { const raw = sget(KEY_SAVE); if (raw) save = merge(defaultSave(), JSON.parse(raw)); } catch (e) { save = defaultSave(); }
+if (!Array.isArray(save.unlocked) || !save.unlocked.includes(0)) save.unlocked = [0];
+const KEY_TOKEN = 'penfight.token.v1';
+const net = { points: 0, ws: null, user: null, admin: false, room: null, you: -1, players: [], saveT: 0, cfgBackup: null, rem: { me: false, peer: false }, guest: null };
+function loadLocalSave() {
+  let v = defaultSave();
+  try { const raw = sget(KEY_SAVE); if (raw) v = merge(defaultSave(), JSON.parse(raw)); } catch (e) { v = defaultSave(); }
+  if (!Array.isArray(v.unlocked) || !v.unlocked.includes(0)) v.unlocked = [0];
+  return v;
+}
+/* signed in: the profile lives on the server. Not signed in: it lives in this browser. */
+const persist = () => {
+  if (net.user) { clearTimeout(net.saveT); net.saveT = setTimeout(() => netSend({ t: 'save', profile: save }), 400); }
+  else sset(KEY_SAVE, JSON.stringify(save));
+};
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rand = (a, b) => a + Math.random() * (b - a);
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const hashStr = s => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; };
+function rrPath(c, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+const INK = '#1d2a44';
+
+let AC = null;
+function snd(f, d, v, type) {
+  if (!save.sound) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = type || 'triangle'; o.frequency.value = f; g.gain.value = v;
+    o.connect(g); g.connect(AC.destination); o.start();
+    g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + d); o.stop(AC.currentTime + d);
+  } catch (e) {}
+}
+
+/* ============================================================
+   PHYSICS  (pens are capsules: a line segment with a radius)
+   ============================================================ */
+function makePen(color, grips, weightUps) {
+  const P = CFG.pen, U = CFG.upgrades;
+  const mass = P.mass * (1 + U.weight.step * weightUps);
+  const k = P.length * P.length / 12 + P.radius * P.radius / 2;       // inertia per unit mass
+  return { x: 0, y: 0, a: 0, vx: 0, vy: 0, w: 0, m: mass, I: mass * k, k, color,
+           grips: grips.map(g => ({ t: g.t, pos: g.pos })), weight: weightUps,
+           falling: false, fallT: 0, fallen: false };
+}
+function penStats(grips, weightUps) {
+  const U = CFG.upgrades;
+  let slow = 0;
+  for (const g of grips) slow += g.t === 'L' ? U.largeGrip.slow : U.smallGrip.slow;
+  slow = Math.min(0.85, slow);
+  const mass = CFG.pen.mass * (1 + U.weight.step * weightUps);
+  return { slow, mass, flick: (1 - slow) / mass };
+}
+function ends(p) {
+  const half = CFG.pen.length / 2 - CFG.pen.radius, ax = Math.cos(p.a), ay = Math.sin(p.a);
+  return [p.x - ax * half, p.y - ay * half, p.x + ax * half, p.y + ay * half];
+}
+function closestSeg(p1x, p1y, q1x, q1y, p2x, p2y, q2x, q2y) {
+  const d1x = q1x - p1x, d1y = q1y - p1y, d2x = q2x - p2x, d2y = q2y - p2y, rx = p1x - p2x, ry = p1y - p2y;
+  const a = d1x * d1x + d1y * d1y, e = d2x * d2x + d2y * d2y, f = d2x * rx + d2y * ry;
+  const c = d1x * rx + d1y * ry, b = d1x * d2x + d1y * d2y, den = a * e - b * b;
+  let s = den > 1e-9 ? clamp((b * f - c * e) / den, 0, 1) : 0;
+  let t = (b * s + f) / e;
+  if (t < 0) { t = 0; s = clamp(-c / a, 0, 1); } else if (t > 1) { t = 1; s = clamp((b - c) / a, 0, 1); }
+  return [p1x + d1x * s, p1y + d1y * s, p2x + d2x * t, p2y + d2y * t];
+}
+function collide(A, B, bounce) {
+  const ea = ends(A), eb = ends(B);
+  const [ax, ay, bx, by] = closestSeg(ea[0], ea[1], ea[2], ea[3], eb[0], eb[1], eb[2], eb[3]);
+  let dx = bx - ax, dy = by - ay, d = Math.hypot(dx, dy);
+  const R = CFG.pen.radius * 2;
+  if (d >= R) return 0;
+  let nx, ny;
+  if (d < 1e-6) { nx = -Math.sin(A.a); ny = Math.cos(A.a); d = 0; } else { nx = dx / d; ny = dy / d; }
+  const pen = R - d, im = 1 / A.m + 1 / B.m;
+  A.x -= nx * pen * (1 / A.m) / im; A.y -= ny * pen * (1 / A.m) / im;
+  B.x += nx * pen * (1 / B.m) / im; B.y += ny * pen * (1 / B.m) / im;
+  const cx = (ax + bx) / 2, cy = (ay + by) / 2;
+  const rax = cx - A.x, ray = cy - A.y, rbx = cx - B.x, rby = cy - B.y;
+  const rvx = (B.vx - B.w * rby) - (A.vx - A.w * ray), rvy = (B.vy + B.w * rbx) - (A.vy + A.w * rax);
+  const vn = rvx * nx + rvy * ny;
+  if (vn >= 0) return 0;
+  const raxn = rax * ny - ray * nx, rbxn = rbx * ny - rby * nx;
+  const den = im + raxn * raxn / A.I + rbxn * rbxn / B.I;
+  const j = -(1 + bounce) * vn / den;
+  const jx = j * nx, jy = j * ny;
+  A.vx -= jx / A.m; A.vy -= jy / A.m; A.w -= (rax * jy - ray * jx) / A.I;
+  B.vx += jx / B.m; B.vy += jy / B.m; B.w += (rbx * jy - rby * jx) / B.I;
+  let tx = rvx - vn * nx, ty = rvy - vn * ny; const tl = Math.hypot(tx, ty);
+  if (tl > 1e-6) {
+    tx /= tl; ty /= tl;
+    const raxt = rax * ty - ray * tx, rbxt = rbx * ty - rby * tx;
+    const dt2 = im + raxt * raxt / A.I + rbxt * rbxt / B.I;
+    const jt = clamp(-(rvx * tx + rvy * ty) / dt2, -0.25 * j, 0.25 * j);
+    const fx = jt * tx, fy = jt * ty;
+    A.vx -= fx / A.m; A.vy -= fy / A.m; A.w -= (rax * fy - ray * fx) / A.I;
+    B.vx += fx / B.m; B.vy += fy / B.m; B.w += (rbx * fy - rby * fx) / B.I;
+  }
+  return -vn;
+}
+function insideTable(p, tr) { return p.x > tr.x && p.x < tr.x + tr.w && p.y > tr.y && p.y < tr.y + tr.h; }
+/* one physics step; returns the hardest hit speed (for sound and sparks) */
+function stepWorld(pens, pg, tr, dt) {
+  const P = CFG.pen, U = CFG.upgrades;
+  for (const p of pens) {
+    if (p.fallen) continue;
+    if (p.falling) { p.fallT += dt; if (p.fallT > 0.8) p.fallen = true; }
+    const sp = Math.hypot(p.vx, p.vy);
+    if (sp > 0) { const dv = Math.min(sp, pg.friction * dt); p.vx -= p.vx / sp * dv; p.vy -= p.vy / sp * dv; }
+    p.w *= Math.exp(-P.angDamp * dt);
+    const dw = Math.min(Math.abs(p.w), P.angFriction * dt); p.w -= Math.sign(p.w) * dw;
+    if (!p.falling) {
+      const ax = Math.cos(p.a), ay = Math.sin(p.a);
+      for (const g of p.grips) {
+        const gf = g.t === 'L' ? U.largeGrip.friction : U.smallGrip.friction;
+        const rx = ax * g.pos * P.length, ry = ay * g.pos * P.length;
+        const vpx = p.vx - p.w * ry, vpy = p.vy + p.w * rx, vs = Math.hypot(vpx, vpy);
+        if (vs > 2) {
+          // the grip drags backwards AND pulls sideways, at the spot where it sits, so that part of the pen swings
+          const gd = (g.t === 'L' ? U.largeGrip.drift : U.smallGrip.drift) * Math.min(1, vs / 250) * (g.pos >= 0 ? 1 : -1);
+          const fx = -vpx / vs * gf - vpy / vs * gd, fy = -vpy / vs * gf + vpx / vs * gd;
+          p.vx += fx * dt; p.vy += fy * dt; p.w += (rx * fy - ry * fx) * dt / p.k;
+        }
+      }
+    }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.w * dt;
+    if (!p.falling && !insideTable(p, tr)) { p.falling = true; p.fallT = 0; }
+  }
+  let hit = 0;
+  for (let i = 0; i < pens.length; i++) for (let j = i + 1; j < pens.length; j++) {
+    if (pens[i].falling || pens[j].falling) continue;
+    hit = Math.max(hit, collide(pens[i], pens[j], pg.bounce));
+  }
+  return hit;
+}
+/* s = where on the pen the flick lands: -0.5 (cap end) .. 0 (middle) .. 0.5 (tip end). Off-centre hits spin the pen. */
+function applyFlick(p, dx, dy, power, s) {
+  const st = penStats(p.grips, p.weight), P = CFG.pen;
+  const speed = clamp(power, 0, 1) * P.maxSpeed * st.flick;
+  p.vx = dx * speed; p.vy = dy * speed;
+  const rx = Math.cos(p.a) * (s || 0) * P.length, ry = Math.sin(p.a) * (s || 0) * P.length;
+  p.w = P.strikeSpin * (rx * p.vy - ry * p.vx) / p.k;
+  return speed;
+}
+function rayToEdge(x, y, dx, dy, tr) {                                  // distance from (x,y) along d to the table edge
+  let t = 1e9;
+  if (dx > 1e-6) t = Math.min(t, (tr.x + tr.w - x) / dx); else if (dx < -1e-6) t = Math.min(t, (tr.x - x) / dx);
+  if (dy > 1e-6) t = Math.min(t, (tr.y + tr.h - y) / dy); else if (dy < -1e-6) t = Math.min(t, (tr.y - y) / dy);
+  return Math.max(0, t);
+}
+/* the NPC's decision: aim at the other pen and use just enough power to push it off */
+function npcDecide(me, foe, pg, tr, pickRng) {
+  const N = CFG.npc, P = CFG.pen, mu = pg.friction;
+  const dx = foe.x - me.x, dy = foe.y - me.y, d = Math.hypot(dx, dy) || 1;
+  let ang = Math.atan2(dy, dx) + (pickRng() * 2 - 1) * N.aimErrorDeg * Math.PI / 180;
+  const ux = Math.cos(ang), uy = Math.sin(ang);
+  const edge = rayToEdge(foe.x, foe.y, ux, uy, tr);
+  const need = Math.sqrt(2 * mu * (edge + 40)) / 0.7;                   // speed the hit needs for the foe to leave the table
+  const v0 = Math.sqrt(need * need + 2 * mu * d);
+  const st = penStats(me.grips, me.weight);
+  let power = v0 / (P.maxSpeed * st.flick) + (pickRng() * 2 - 1) * N.powerError;
+  power = clamp(power, 0.3, 1);
+  return { dx: ux, dy: uy, power };
+}
+
+/* ============================================================
+   DRAWING
+   ============================================================ */
+function capsule(c, x0, y0, x1, y1) { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); }
+function drawPen(c, p, o) {
+  o = o || {};
+  const L = CFG.pen.length, r = CFG.pen.radius, U = CFG.upgrades;
+  c.save(); c.translate(p.x, p.y);
+  let k = 1;
+  if (p.falling) { k = Math.max(0.5, 1 - p.fallT * 0.7); c.globalAlpha = clamp(1.35 - p.fallT * 1.3, 0, 1); }
+  c.rotate(p.a); c.scale(k, k);
+  if (!p.falling) {                                                      // shadow
+    c.fillStyle = 'rgba(0,0,0,.25)'; rrPath(c, -L / 2 + 5, -r + 8, L, r * 2, r); c.fill();
+  }
+  c.lineJoin = 'round'; c.lineCap = 'round';
+  rrPath(c, -L / 2, -r, L, r * 2, r); c.fillStyle = p.color; c.fill();   // body
+  c.fillStyle = 'rgba(255,255,255,.35)'; rrPath(c, -L / 2 + 14, -r + 2.5, L - 62, 3.5, 2); c.fill();
+  c.fillStyle = 'rgba(0,0,0,.18)'; rrPath(c, -L / 2 + 8, r - 6, L - 52, 3.5, 2); c.fill();
+  c.fillStyle = 'rgba(0,0,0,.28)'; rrPath(c, -L / 2, -r, 22, r * 2, r); c.fill(); // cap
+  c.fillStyle = '#fff'; c.fillRect(-L / 2 + 28, -r - 2, 6, r * 2 + 4);          // clip band
+  for (const g of p.grips) {                                                 // grips
+    const cov = (g.t === 'L' ? U.largeGrip.cover : U.smallGrip.cover) * L, gx = g.pos * L;
+    c.fillStyle = '#2b2f3a'; rrPath(c, gx - cov / 2, -r - 3, cov, r * 2 + 6, 5); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 1.5;
+    for (let x = gx - cov / 2 + 4; x < gx + cov / 2 - 2; x += 5) { c.beginPath(); c.moveTo(x, -r - 1); c.lineTo(x, r + 1); c.stroke(); }
+    c.strokeStyle = INK; c.lineWidth = 2.5; rrPath(c, gx - cov / 2, -r - 3, cov, r * 2 + 6, 5); c.stroke();
+    if (o.selected === g) { c.strokeStyle = '#3a86ff'; c.lineWidth = 3; rrPath(c, gx - cov / 2 - 4, -r - 7, cov + 8, r * 2 + 14, 8); c.stroke(); }
+  }
+  c.fillStyle = '#f4d7a8'; c.beginPath(); c.moveTo(L / 2 - 30, -r + 1); c.lineTo(L / 2 - 2, -2); c.lineTo(L / 2 - 2, 2); c.lineTo(L / 2 - 30, r - 1); c.closePath(); c.fill(); // tip
+  c.fillStyle = '#222'; c.beginPath(); c.moveTo(L / 2 - 9, -2.5); c.lineTo(L / 2 + 1, 0); c.lineTo(L / 2 - 9, 2.5); c.closePath(); c.fill();
+  c.strokeStyle = INK; c.lineWidth = 3; rrPath(c, -L / 2, -r, L, r * 2, r); c.stroke();      // outline
+  c.beginPath(); c.moveTo(L / 2 - 30, -r); c.lineTo(L / 2 - 30, r); c.stroke();
+  c.restore();
+}
+
+const tableCache = {};
+function tableCanvas(pg) {
+  const key = pg.name + pg.theme + pg.w + 'x' + pg.h;
+  if (tableCache[key]) return tableCache[key];
+  const S = 2, pad = 40, w = pg.w, h = pg.h, cv = document.createElement('canvas');
+  cv.width = (w + pad * 2) * S; cv.height = (h + pad * 2) * S;
+  const x = cv.getContext('2d'); x.scale(S, S); x.translate(pad, pad);
+  const rnd = mulberry32(hashStr(pg.name)), rr = (a, b) => a + rnd() * (b - a);
+  const rad = pg.theme === 'paper' ? 14 : 28;
+  x.fillStyle = 'rgba(0,0,0,.3)'; rrPath(x, 6, 16, w, h, rad); x.fill();
+  rrPath(x, 0, 0, w, h, rad); x.save(); x.clip();
+  if (pg.theme === 'wood') {
+    x.fillStyle = '#e0a96d'; x.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 70) {
+      x.fillStyle = (y / 70) % 2 ? 'rgba(150,90,40,.12)' : 'rgba(255,235,190,.12)'; x.fillRect(0, y, w, 70);
+      x.strokeStyle = 'rgba(110,64,28,.55)'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, y); x.lineTo(w, y); x.stroke();
+    }
+    x.strokeStyle = 'rgba(120,70,30,.25)'; x.lineWidth = 2;
+    for (let i = 0; i < 70; i++) { const sx = rr(0, w), sy = rr(0, h), l = rr(30, 120); x.beginPath(); x.moveTo(sx, sy); x.bezierCurveTo(sx + l / 3, sy + rr(-4, 4), sx + l * 2 / 3, sy + rr(-4, 4), sx + l, sy + rr(-3, 3)); x.stroke(); }
+    for (let i = 0; i < 5; i++) { x.fillStyle = 'rgba(110,64,28,.35)'; x.beginPath(); x.ellipse(rr(60, w - 60), rr(40, h - 40), rr(8, 14), rr(5, 9), 0, 0, 7); x.fill(); }
+    x.fillStyle = 'rgba(110,64,28,.5)'; x.font = '800 26px "Comic Sans MS","Trebuchet MS",sans-serif';
+    x.save(); x.translate(w * 0.5, h * 0.9); x.rotate(-0.03); x.textAlign = 'center'; x.fillText('10-B  \u2665  BFF', 0, 0); x.restore();
+    x.save(); x.translate(w * 0.12, h * 0.14); x.rotate(0.15); x.fillText('X + Y = ?', 0, 0); x.restore();
+  } else if (pg.theme === 'board') {
+    x.fillStyle = '#b8803f'; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#2e5e4e'; rrPath(x, 16, 16, w - 32, h - 32, 14); x.fill();
+    for (let i = 0; i < 40; i++) { x.fillStyle = 'rgba(255,255,255,' + rr(.03, .09) + ')'; x.beginPath(); x.ellipse(rr(30, w - 30), rr(30, h - 30), rr(30, 90), rr(10, 30), rr(0, 3), 0, 7); x.fill(); }
+    x.fillStyle = 'rgba(255,255,255,.85)'; x.font = '700 34px "Comic Sans MS","Chalkboard SE",sans-serif'; x.textAlign = 'center';
+    x.fillText('a\u00B2 + b\u00B2 = c\u00B2', w * 0.28, h * 0.3); x.fillText('Last day of class 10!', w * 0.68, h * 0.78);
+    x.strokeStyle = 'rgba(255,255,255,.8)'; x.lineWidth = 4; x.lineCap = 'round';
+    x.beginPath(); x.moveTo(w * 0.62, h * 0.22); x.lineTo(w * 0.8, h * 0.22); x.lineTo(w * 0.62, h * 0.4); x.lineTo(w * 0.8, h * 0.4); x.stroke();
+    x.beginPath(); x.arc(w * 0.15, h * 0.7, 28, 0, 7); x.stroke();
+  } else if (pg.theme === 'paper') {
+    x.fillStyle = '#fffdf5'; x.fillRect(0, 0, w, h);
+    x.strokeStyle = 'rgba(58,134,255,.35)'; x.lineWidth = 2;
+    for (let y = 44; y < h; y += 32) { x.beginPath(); x.moveTo(0, y); x.lineTo(w, y); x.stroke(); }
+    x.strokeStyle = 'rgba(255,90,95,.6)'; x.lineWidth = 3; x.beginPath(); x.moveTo(70, 0); x.lineTo(70, h); x.stroke();
+    x.fillStyle = 'rgba(29,42,68,.55)'; x.font = '700 22px "Comic Sans MS",sans-serif'; x.fillText('Q1. Solve for x', 90, 36);
+    x.fillStyle = 'rgba(29,42,68,.4)'; x.fillText('Q2. Name three planets', 90, h - 30);
+    x.strokeStyle = '#e63946'; x.lineWidth = 5; x.fillStyle = '#e63946'; x.font = '900 70px "Comic Sans MS",sans-serif';
+    x.save(); x.translate(w * 0.8, h * 0.22); x.rotate(-0.2); x.fillText('A+', -50, 25); x.beginPath(); x.ellipse(0, 0, 65, 42, 0, 0, 7); x.stroke(); x.restore();
+    x.strokeStyle = 'rgba(120,70,30,.22)'; x.lineWidth = 8; x.beginPath(); x.arc(w * 0.3, h * 0.62, 38, 0, 7); x.stroke();
+    x.fillStyle = 'rgba(0,0,0,.08)'; x.beginPath(); x.moveTo(w, h - 60); x.lineTo(w - 60, h); x.lineTo(w, h); x.fill();
+  } else if (pg.theme === 'desk') {
+    const gr = x.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#5a321c'); gr.addColorStop(.5, '#7a4727'); gr.addColorStop(1, '#4a2815');
+    x.fillStyle = gr; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#2d4a3e'; rrPath(x, 60, 46, w - 120, h - 92, 12); x.fill();
+    x.strokeStyle = '#e8c35a'; x.lineWidth = 4; rrPath(x, 68, 54, w - 136, h - 108, 10); x.stroke();
+    x.fillStyle = 'rgba(255,255,255,.07)'; x.beginPath(); x.moveTo(0, h * .55); x.lineTo(w * .55, 0); x.lineTo(w * .7, 0); x.lineTo(0, h * .8); x.fill();
+    x.fillStyle = '#e8c35a'; rrPath(x, w / 2 - 80, h - 40, 160, 26, 6); x.fill();
+    x.fillStyle = '#4a2815'; x.font = '800 15px "Trebuchet MS",sans-serif'; x.textAlign = 'center'; x.fillText('PRINCIPAL', w / 2, h - 22);
+  } else {
+    const cols = ['#ff5a5f', '#ffd23f', '#3a86ff', '#2ec4b6', '#9b5de5', '#ff9f1c', '#7ae582'];
+    for (let ty = 0; ty < h; ty += 70) for (let tx = 0; tx < w; tx += 70) { x.fillStyle = cols[Math.floor(rnd() * cols.length)]; x.fillRect(tx, ty, 70, 70); }
+    x.strokeStyle = 'rgba(255,255,255,.5)'; x.lineWidth = 3;
+    for (let ty = 0; ty <= h; ty += 70) { x.beginPath(); x.moveTo(0, ty); x.lineTo(w, ty); x.stroke(); }
+    for (let tx = 0; tx <= w; tx += 70) { x.beginPath(); x.moveTo(tx, 0); x.lineTo(tx, h); x.stroke(); }
+    for (let i = 0; i < 14; i++) { x.fillStyle = cols[Math.floor(rnd() * cols.length)]; x.globalAlpha = .75; x.beginPath(); x.arc(rr(30, w - 30), rr(30, h - 30), rr(10, 38), 0, 7); x.fill(); }
+    x.globalAlpha = 1; x.lineWidth = 6; x.lineCap = 'round';
+    for (let i = 0; i < 8; i++) { x.strokeStyle = cols[Math.floor(rnd() * cols.length)]; x.beginPath(); const sx = rr(40, w - 160), sy = rr(40, h - 40); x.moveTo(sx, sy); x.bezierCurveTo(sx + 40, sy - 40, sx + 80, sy + 40, sx + 140, sy); x.stroke(); }
+  }
+  x.restore();
+  x.strokeStyle = INK; x.lineWidth = 7; rrPath(x, 0, 0, w, h, rad); x.stroke();
+  x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 3; rrPath(x, 9, 9, w - 18, h - 18, Math.max(4, rad - 8)); x.stroke();
+  return (tableCache[key] = { cv, pad, S });
+}
+function tableRect(pg) { return { x: (W - pg.w) / 2, y: (H - pg.h) / 2 + 14, w: pg.w, h: pg.h }; }
+
+/* ============================================================
+   GAME STATE
+   ============================================================ */
+const canvas = $('game'), ctx = canvas.getContext('2d'), app = $('app');
+const V = { s: 1, ox: 0, oy: 0, rot: false, dpr: 1, cw: 1, ch: 1 };
+let G = null;                       // the running match, or null in menus
+let screenName = 'menu';
+
+function layout() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  V.cw = app.clientWidth; V.ch = app.clientHeight; V.dpr = dpr;
+  canvas.width = Math.round(V.cw * dpr); canvas.height = Math.round(V.ch * dpr);
+  V.rot = V.ch > V.cw * 1.15;
+  const top = V.rot ? 62 : 0, bot = V.rot ? 56 : 0, aw = V.cw, ah = V.ch - top - bot;
+  if (!V.rot) { V.s = Math.min(aw / W, ah / H); V.ox = (aw - W * V.s) / 2; V.oy = top + (ah - H * V.s) / 2; }
+  else { V.s = Math.min(aw / H, ah / W); V.ox = (aw - H * V.s) / 2; V.oy = top + (ah - W * V.s) / 2; }
+}
+function toWorld(sx, sy) {
+  return V.rot ? { x: (sy - V.oy) / V.s, y: H - (sx - V.ox) / V.s } : { x: (sx - V.ox) / V.s, y: (sy - V.oy) / V.s };
+}
+function toScreen(wx, wy) {
+  return V.rot ? { x: V.ox + V.s * (H - wy), y: V.oy + V.s * wx } : { x: V.ox + V.s * wx, y: V.oy + V.s * wy };
+}
+function setWorldTransform() {
+  const d = V.dpr, s = V.s;
+  if (V.rot) ctx.setTransform(0, s * d, -s * d, 0, (V.ox + s * H) * d, V.oy * d);
+  else ctx.setTransform(s * d, 0, 0, s * d, V.ox * d, V.oy * d);
+}
+
+function floatText(wx, wy, text, bad) {
+  const p = toScreen(wx, wy), el = document.createElement('div');
+  el.className = 'float' + (bad ? ' bad' : ''); el.textContent = text; el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
+  $('floats').appendChild(el); setTimeout(() => el.remove(), 1500);
+}
+function banner(text) {
+  const old = $('banner'); if (old) old.remove();
+  const b = document.createElement('div'); b.id = 'banner'; b.textContent = text; app.appendChild(b); setTimeout(() => b.remove(), 1400);
+  if (G && G.mode === 'online' && !G.remote) netSend({ t: 'relay', d: { k: 'banner', text } });
+}
+function say(text) { const m = $('msg'); if (!text) { m.classList.add('hidden'); return; } m.textContent = text; m.classList.remove('hidden'); }
+
+function savedPen() { return makePen(save.pen.color, save.pen.grips, save.pen.weight); }
+function buildMatch(o) {
+  const pg = CFG.playgrounds[o.pgi], tr = tableRect(pg);
+  G = { mode: o.mode, pg, tr, pens: o.pens, names: o.names, me: o.me || 0, remote: !!o.remote,
+        scores: [0, 0], round: 1, firstTurn: 0, turn: 0, phase: 'idle', turns: 0, restT: 0, flyT: 0, endT: 0,
+        drag: null, particles: [], coinNet: 0, rounds: [], npcT: 0, over: false, t: 0, timers: [], snapT: 0, lastKey: '' };
+  showScreen(null);
+  $('hud').classList.remove('hidden');
+  $('n0').textContent = G.names[0]; $('n1').textContent = G.names[1];
+  updateHud();
+}
+function chosenPlayground() { let i = clamp(save.pg | 0, 0, CFG.playgrounds.length - 1); return save.unlocked.includes(i) ? i : 0; }
+function startMatch(mode) {
+  const foeColor = mode === 'npc' ? CFG.npc.color : CFG.friendColor;
+  buildMatch({ mode, pgi: chosenPlayground(), pens: [savedPen(), makePen(foeColor === save.pen.color ? '#7ae582' : foeColor, [], 0)],
+               names: [save.name || 'You', mode === 'npc' ? CFG.npc.name : 'Friend'] });
+  startRound();
+}
+function myTurn(g) { return g.mode === 'npc' ? g.turn === 0 : g.mode === 'online' ? g.turn === g.me : true; }
+function startRound() {
+  const g = G, tr = g.tr;
+  for (let i = 0; i < 2; i++) {
+    const p = g.pens[i]; p.vx = p.vy = p.w = 0; p.falling = false; p.fallen = false; p.fallT = 0;
+    p.x = i === 0 ? tr.x + tr.w * 0.2 : tr.x + tr.w * 0.8;
+    p.y = tr.y + tr.h * (0.5 + rand(-0.16, 0.16));
+    p.a = (i === 0 ? 0 : Math.PI) + rand(-0.6, 0.6);
+  }
+  g.turn = g.firstTurn; g.phase = 'aim'; g.turns = 0; g.restT = 0; g.flyT = 0; g.drag = null; g.npcT = 0;
+  banner('Round ' + g.round); updateHud(); promptTurn(); snd(520, .12, .15);
+}
+function promptTurn() {
+  const g = G; if (!g) return;
+  if (g.phase !== 'aim') return;
+  if (g.mode === 'npc' && g.turn === 1) say(CFG.npc.name + ' is thinking...');
+  else if (g.mode === 'online' && g.turn !== g.me) say(g.names[g.turn] + ' is playing...');
+  else say((g.mode === 'friend' ? g.names[g.turn] + ': ' : 'Your turn: ') + 'touch any part of the pen, drag back, let go');
+  updateHud();
+}
+function updateHud() {
+  const g = G; if (!g) return;
+  for (let i = 0; i < 2; i++) {
+    let s = ''; for (let k = 0; k < CFG.roundsToWin; k++) s += '<span class="pip' + (k < g.scores[i] ? ' on' : '') + '"></span>';
+    $('p' + i).innerHTML = s;
+    $('s' + i).classList.toggle('turn', g.phase === 'aim' && g.turn === i);
+  }
+  $('roundLbl').textContent = 'Round ' + g.round;
+  $('hCoins').textContent = save.coins;
+}
+
+function doFlick(dx, dy, power, s) {
+  const g = G, p = g.pens[g.turn];
+  if (g.remote) {                                  // the friend's phone: ask the host to flick, then wait for the answer
+    netSend({ t: 'relay', d: { k: 'flick', dx, dy, power, s } }); g.phase = 'fly'; g.drag = null; say(''); return;
+  }
+  applyFlick(p, dx, dy, power, s);
+  g.phase = 'fly'; g.turns++; g.restT = 0; g.flyT = 0; g.flicker = g.turn; g.drag = null;
+  say(''); snd(300 + power * 200, .12, .2, 'square'); updateHud();
+}
+function sparks(x, y, n, speed) {
+  for (let i = 0; i < n; i++) { const a = rand(0, 6.283), v = rand(60, 120 + speed * .25); g_particles().push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(.25, .5), t: 0, c: ['#ffd23f', '#fff', '#ff5a5f'][i % 3] }); }
+}
+function g_particles() { return G.particles; }
+function later(sec, fn) { if (G) G.timers.push({ t: sec, fn }); }   // timers live inside the match, so they stop when it ends
+
+function addCoins(delta) {                         // coins never go below 0
+  const before = save.coins; save.coins = Math.max(0, save.coins + delta);
+  const real = save.coins - before; G.coinNet += real; persist(); return real;
+}
+function creditRound(winner, n) {                     // coins for the local player; runs on both phones in online play
+  const g = G, cc = CFG.coins, mine = winner === g.me;
+  const real = addCoins(mine ? (g.mode === 'npc' ? cc.roundWonNpc : cc.roundWonFriend) : cc.roundLost);
+  g.rounds.push({ winner, delta: real });
+  if (real !== 0) floatText(g.tr.x + g.tr.w / 2, g.tr.y + g.tr.h / 2 + 60, (real > 0 ? '+' : '') + real + ' coins', real < 0);
+  if (g.mode === 'online') netSend({ t: 'report', m: g.matchId, n, w: g.names[winner] });
+  snd(mine ? 660 : 220, .3, .2); updateHud();
+}
+function endRound(winner) {
+  const g = G; g.phase = 'roundEnd';
+  if (winner < 0) {
+    say('Both pens fell! Replay the round.'); banner('Draw!'); later(1.5, startRound);
+    if (g.mode === 'online') netSend({ t: 'relay', d: { k: 'draw' } });
+    return;
+  }
+  g.scores[winner]++;
+  banner(g.mode === 'online' ? g.names[winner] + ' wins the round!' : winner === 0 ? 'You win the round!' : g.names[1] + ' wins the round!');
+  creditRound(winner, g.round); say('');
+  if (g.mode === 'online') netSend({ t: 'relay', d: { k: 'round', winner, n: g.round } });
+  if (g.scores[winner] >= CFG.roundsToWin) { later(1.6, () => endMatch(winner)); return; }
+  g.round++; g.firstTurn = g.round % 2 === 0 ? 1 : 0;
+  later(1.7, startRound);
+}
+function endMatch(winner) {
+  const g = G; g.over = true; g.phase = 'matchEnd';
+  if (g.mode === 'online') {
+    net.rem = { me: false, peer: false }; if (!g.remote) netSend({ t: 'relay', d: { k: 'match', winner } });
+    netSend({ t: 'report', m: g.matchId, n: 0, w: g.names[winner], end: true });
+  }
+  $('rPts').textContent = g.mode === 'online' ? 'Leaderboard points: ' + net.points : '';
+  if (winner === g.me) save.wins++; else save.losses++;
+  persist();
+  say(''); $('hud').classList.add('hidden');
+  $('rTitle').textContent = winner === g.me ? 'YOU WIN!' : g.mode === 'npc' ? 'NPC WINS' : g.names[winner].toUpperCase() + ' WINS';
+  $('rSub').textContent = g.scores[0] + ' - ' + g.scores[1] + ' on ' + g.pg.name;
+  let h = '';
+  g.rounds.forEach((r, i) => { h += '<div class="stat"><span></span><b class="' + (r.delta >= 0 ? 'good' : 'badc') + '">' + (r.delta > 0 ? '+' : '') + r.delta + ' coins</b></div>'; });
+  const box = $('rList'); box.innerHTML = h;
+  box.querySelectorAll('.stat > span').forEach((el, i) => { el.textContent = 'Round ' + (i + 1) + ': ' + g.names[g.rounds[i].winner] + ' won'; });
+  const tail = document.createElement('div'); tail.innerHTML = '<div class="stat big"><span>Coins this match</span><b></b></div><div class="stat"><span>You now have</span><b></b></div>';
+  const b = tail.querySelectorAll('b'); b[0].textContent = (g.coinNet > 0 ? '+' : '') + g.coinNet; b[0].className = g.coinNet >= 0 ? 'good' : 'badc'; b[1].textContent = save.coins + ' coins';
+  box.append(...tail.children);
+  if (g.mode === 'online') {
+    $('rAgain').textContent = 'Rematch';
+    $('rAgain').onclick = () => { net.rem.me = true; netSend({ t: 'relay', d: { k: 'rematch' } }); $('rSub').textContent = 'Waiting for ' + g.names[1 - g.me] + ' to accept the rematch...'; tryRematch(); };
+  } else { $('rAgain').textContent = 'Play again'; $('rAgain').onclick = () => startMatch(g.mode); }
+  showScreen('result');
+}
+
+function resolveFalls() {
+  const g = G, f0 = g.pens[0].falling, f1 = g.pens[1].falling;
+  if (f0 && f1) endRound(-1); else endRound(f0 ? 1 : 0);
+}
+function tableCenterDist(p, tr) { return Math.min(p.x - tr.x, tr.x + tr.w - p.x, p.y - tr.y, tr.y + tr.h - p.y); }
+function update(dt) {
+  const g = G; if (!g) return;
+  g.t += dt;
+  for (const tm of g.timers.slice()) { tm.t -= dt; if (tm.t <= 0) { g.timers.splice(g.timers.indexOf(tm), 1); tm.fn(); if (G !== g) return; } }
+  for (const q of g.particles) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= .94; q.vy *= .94; }
+  g.particles = g.particles.filter(q => q.t < q.life);
+  if (g.remote) { lerpRemote(g, dt); return; }
+  if (g.mode === 'online') netTick(g, dt);
+  if (g.phase === 'matchEnd' || g.phase === 'idle') return;
+  const SUB = 1 / 240; let acc = dt;
+  if (g.phase === 'fly' || g.phase === 'ending' || g.phase === 'roundEnd') {
+    while (acc > 1e-9) {
+      const h = Math.min(SUB, acc); acc -= h;
+      const hit = stepWorld(g.pens, g.pg, g.tr, h);
+      if (hit > 40) { if (g.mode === 'online') netSend({ t: 'relay', d: { k: 'hit', v: Math.round(hit) } }); const a = g.pens[0], b = g.pens[1]; sparks((a.x + b.x) / 2, (a.y + b.y) / 2, Math.min(8, 2 + hit / 150 | 0), hit); snd(140 + Math.min(300, hit * .3), .1, Math.min(.35, .08 + hit / 2500), 'sawtooth'); }
+    }
+  }
+  if (g.phase === 'fly') {
+    g.flyT += dt;
+    if (g.pens.some(p => p.falling)) { g.phase = 'ending'; g.endT = 0; snd(180, .35, .25, 'sine'); return; }
+    let rest = true;
+    for (const p of g.pens) if (Math.hypot(p.vx, p.vy) > 8 || Math.abs(p.w) > 0.2) rest = false;
+    g.restT = rest ? g.restT + dt : 0;
+    if (g.restT > 0.35 || g.flyT > 12) nextTurn();
+  } else if (g.phase === 'ending') {
+    g.endT += dt;
+    if (g.endT > 0.95) resolveFalls();
+  } else if (g.phase === 'aim' && g.mode === 'npc' && g.turn === 1) {
+    g.npcT += dt;
+    if (g.npcT > CFG.npc.thinkSeconds) {
+      const m = npcDecide(g.pens[1], g.pens[0], g.pg, g.tr, Math.random);
+      doFlick(m.dx, m.dy, m.power);
+    }
+  }
+}
+function nextTurn() {
+  const g = G;
+  if (g.turns >= CFG.turnLimit * 2) {                          // nobody fell: the pen nearer the edge loses
+    const d0 = tableCenterDist(g.pens[0], g.tr), d1 = tableCenterDist(g.pens[1], g.tr);
+    say('Time up! The pen closer to the edge loses.'); g.phase = 'roundEnd';
+    later(1.0, () => { g.phase = 'idle'; endRound(d0 < d1 ? 1 : 0); }); return;
+  }
+  g.turn ^= 1; g.phase = 'aim'; g.npcT = 0; g.drag = null; promptTurn();
+}
+
+/* ---------- rendering ---------- */
+function render() {
+  const c = ctx, d = V.dpr;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  const bg = c.createLinearGradient(0, 0, 0, canvas.height); bg.addColorStop(0, '#3d4d7a'); bg.addColorStop(1, '#222b45');
+  c.fillStyle = bg; c.fillRect(0, 0, canvas.width, canvas.height);
+  if (!G) return;
+  setWorldTransform();
+  const g = G, t = tableCanvas(g.pg);
+  c.drawImage(t.cv, g.tr.x - t.pad, g.tr.y - t.pad, t.cv.width / t.S, t.cv.height / t.S);
+  const order = g.pens.slice().sort((a, b) => (a.falling ? 1 : 0) - (b.falling ? 1 : 0));
+  for (const p of order) if (!p.fallen) drawPen(c, p);
+  for (const q of g.particles) { c.globalAlpha = clamp(1 - q.t / q.life, 0, 1); c.fillStyle = q.c; c.beginPath(); c.arc(q.x, q.y, 4, 0, 7); c.fill(); }
+  c.globalAlpha = 1;
+  if (g.drag && g.phase === 'aim') drawAim(c, g);
+  if (g.phase === 'aim' && myTurn(g) && !g.drag) {        // bobbing marker over the pen to move
+    const p = g.pens[g.turn], b = Math.sin(g.t * 5) * 4;
+    c.save(); c.translate(p.x, p.y - 44 + b); c.fillStyle = '#ffd23f'; c.strokeStyle = INK; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(0, 14); c.lineTo(-13, -4); c.lineTo(13, -4); c.closePath(); c.fill(); c.stroke(); c.restore();
+  }
+}
+function drawAim(c, g) {
+  const dr = g.drag, pen = g.pens[g.turn], L = CFG.pen.length;
+  const p = { x: pen.x + Math.cos(pen.a) * dr.s * L, y: pen.y + Math.sin(pen.a) * dr.s * L, grips: pen.grips, weight: pen.weight };
+  const dx = dr.sx - dr.cx, dy = dr.sy - dr.cy, dist = Math.hypot(dx, dy);
+  if (dist < 1) return;
+  const ux = dx / dist, uy = dy / dist, power = clamp(dr.px / CFG.pen.pullPixels, 0, 1);
+  const st = penStats(p.grips, p.weight), v0 = power * CFG.pen.maxSpeed * st.flick, travel = v0 * v0 / (2 * g.pg.friction);
+  c.save(); c.lineCap = 'round';
+  c.strokeStyle = INK; c.lineWidth = 9; c.beginPath(); c.arc(p.x, p.y, 15, 0, 7); c.stroke();
+  c.strokeStyle = '#fff'; c.lineWidth = 4.5; c.beginPath(); c.arc(p.x, p.y, 15, 0, 7); c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 5; c.setLineDash([2, 14]);
+  c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x + ux * travel, p.y + uy * travel); c.stroke(); c.setLineDash([]);
+  const len = 30 + power * 80, ex = p.x + ux * len, ey = p.y + uy * len;
+  c.strokeStyle = INK; c.lineWidth = 12; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(ex, ey); c.stroke();
+  c.strokeStyle = power > .8 ? '#ff5a5f' : power > .45 ? '#ffd23f' : '#2ec4b6'; c.lineWidth = 6; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(ex, ey); c.stroke();
+  c.fillStyle = INK; c.beginPath(); c.moveTo(ex + ux * 18, ey + uy * 18); c.lineTo(ex - uy * 13, ey + ux * 13); c.lineTo(ex + uy * 13, ey - ux * 13); c.closePath(); c.fill();
+  c.fillStyle = c.strokeStyle; c.beginPath(); c.moveTo(ex + ux * 11, ey + uy * 11); c.lineTo(ex - uy * 7, ey + ux * 7); c.lineTo(ex + uy * 7, ey - ux * 7); c.closePath(); c.fill();
+  c.restore();
+}
+
+/* ---------- input: pull back anywhere, release to flick ---------- */
+function pt(e) { const r = canvas.getBoundingClientRect(); return { sx: e.clientX - r.left, sy: e.clientY - r.top }; }
+canvas.addEventListener('pointerdown', e => {
+  const g = G; if (!g || g.phase !== 'aim' || !myTurn(g)) return;
+  const q = pt(e), w = toWorld(q.sx, q.sy);
+  // touching close to the pen picks the spot on the pen you hit; touching elsewhere hits the middle
+  const pn = g.pens[g.turn], e4 = ends(pn), ex = e4[2] - e4[0], ey = e4[3] - e4[1];
+  const tt = clamp(((w.x - e4[0]) * ex + (w.y - e4[1]) * ey) / (ex * ex + ey * ey), 0, 1);
+  const hx = e4[0] + ex * tt, hy = e4[1] + ey * tt;
+  let sp = 0;
+  if (Math.hypot(w.x - hx, w.y - hy) * V.s <= 56) sp = clamp(((hx - pn.x) * Math.cos(pn.a) + (hy - pn.y) * Math.sin(pn.a)) / CFG.pen.length, -0.5, 0.5);
+  g.drag = { id: e.pointerId, sx: w.x, sy: w.y, cx: w.x, cy: w.y, psx: q.sx, psy: q.sy, px: 0, s: sp };
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+  e.preventDefault();
+});
+canvas.addEventListener('pointermove', e => {
+  const g = G; if (!g || !g.drag || g.drag.id !== e.pointerId) return;
+  const q = pt(e), w = toWorld(q.sx, q.sy);
+  g.drag.cx = w.x; g.drag.cy = w.y; g.drag.px = Math.hypot(q.sx - g.drag.psx, q.sy - g.drag.psy);
+});
+function endDrag(e, fire) {
+  const g = G; if (!g || !g.drag || g.drag.id !== e.pointerId) return;
+  const dr = g.drag, dx = dr.sx - dr.cx, dy = dr.sy - dr.cy, dist = Math.hypot(dx, dy);
+  if (fire && g.phase === 'aim' && dr.px > 14 && dist > 1) doFlick(dx / dist, dy / dist, dr.px / CFG.pen.pullPixels, dr.s);
+  else g.drag = null;
+}
+canvas.addEventListener('pointerup', e => endDrag(e, true));
+canvas.addEventListener('pointercancel', e => endDrag(e, false));
+
+/* ============================================================
+   SCREENS AND MENUS
+   ============================================================ */
+const SCREENS = ['menu', 'how', 'garage', 'grounds', 'result', 'admin', 'online', 'board'];
+function showScreen(name) {
+  screenName = name;
+  for (const s of SCREENS) $(s).classList.toggle('hidden', s !== name);
+  if (name === 'menu' || name === 'online') { G = null; $('hud').classList.add('hidden'); say(''); if (net.cfgBackup) { CFG = net.cfgBackup; net.cfgBackup = null; } }
+  if (name === 'menu') { if (net.room) leaveRoom(); refreshMenu(); }
+  if (name === 'online') { refreshOnline(); ensureNet(); }
+  if (name === 'board') refreshBoard();
+  if (name === 'garage') refreshGarage();
+  if (name === 'grounds') refreshGrounds();
+  if (name === 'admin') { $('aLock').classList.remove('hidden'); $('aBody').classList.add('hidden'); $('aPin').value = ''; }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-go]'); if (b) showScreen(b.dataset.go);
+});
+function refreshMenu() {
+  $('mCoins').textContent = save.coins;
+  $('mStats').textContent = 'Match wins: ' + save.wins + '  Losses: ' + save.losses;
+  $('bSound').textContent = 'Sound: ' + (save.sound ? 'on' : 'off');
+}
+$('bFriend').onclick = () => startMatch('friend');
+$('bNpc').onclick = () => startMatch('npc');
+$('bGarage').onclick = () => showScreen('garage');
+$('bGrounds').onclick = () => showScreen('grounds');
+$('bHow').onclick = () => showScreen('how');
+$('bAdmin').onclick = () => showScreen('admin');
+$('bOnline').onclick = () => showScreen('online');
+$('bBoard').onclick = () => showScreen('board');
+$('bSound').onclick = () => { save.sound = !save.sound; persist(); refreshMenu(); snd(600, .1, .2); };
+$('hBack').onclick = () => showScreen('menu');
+
+/* ---------- garage ---------- */
+const SWATCHES = ['#ff5a5f', '#3a86ff', '#2ec4b6', '#ffd23f', '#9b5de5', '#ff9f1c', '#ef476f', '#111827', '#ffffff', '#7ae582'];
+let selGrip = null;
+const prev = $('penPrev'), pctx = prev.getContext('2d'), PREV_SCALE = 2.1;
+function drawPreview() {
+  const c = pctx, wdt = prev.width, hgt = prev.height;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, wdt, hgt);
+  const t = tableCanvas(CFG.playgrounds[0]);
+  c.drawImage(t.cv, (t.cv.width - wdt) / 2, (t.cv.height - hgt) / 2, wdt, hgt, 0, 0, wdt, hgt);
+  c.setTransform(PREV_SCALE, 0, 0, PREV_SCALE, wdt / 2, hgt / 2);
+  drawPen(c, { x: 0, y: 0, a: 0, color: save.pen.color, grips: save.pen.grips, falling: false }, { selected: selGrip });
+  c.setTransform(1, 0, 0, 1, 0, 0);
+}
+function refreshGarage() {
+  const U = CFG.upgrades, P = save.pen, st = penStats(P.grips, P.weight);
+  $('gCoins').textContent = save.coins; $('pName').value = save.name || ''; $('pColor').value = /^#[0-9a-f]{6}$/i.test(P.color) ? P.color : '#ff5a5f';
+  const nS = P.grips.filter(g => g.t === 'S').length, nL = P.grips.filter(g => g.t === 'L').length;
+  $('gStats').innerHTML =
+    '<div class="stat"><span>Flick power</span><b>' + Math.round(st.flick * 100) + '%</b></div>' +
+    '<div class="stat"><span>Weight</span><b>+' + Math.round(U.weight.step * P.weight * 100) + '% (' + P.weight + '/' + U.weight.max + ')</b></div>' +
+    '<div class="stat"><span>Grips</span><b>' + nS + '/' + U.smallGrip.max + ' small, ' + nL + '/' + U.largeGrip.max + ' large</b></div>';
+  const rf = c => Math.floor(c * U.refundRate);
+  $('gBtns').innerHTML =
+    '<button class="btn small" id="uS"' + (nS >= U.smallGrip.max || save.coins < U.smallGrip.cost ? ' disabled' : '') + '>+ Small grip (' + U.smallGrip.cost + ')</button>' +
+    '<button class="btn small" id="uL"' + (nL >= U.largeGrip.max || save.coins < U.largeGrip.cost ? ' disabled' : '') + '>+ Large grip (' + U.largeGrip.cost + ')</button>' +
+    '<button class="btn small" id="uW"' + (P.weight >= U.weight.max || save.coins < U.weight.cost ? ' disabled' : '') + '>+5% weight (' + U.weight.cost + ')</button>' +
+    '<button class="btn plain small" id="uWd"' + (P.weight <= 0 ? ' disabled' : '') + '>- weight (+' + rf(U.weight.cost) + ')</button>' +
+    '<button class="btn plain small" id="uR"' + (selGrip ? '' : ' disabled') + '>Remove selected grip (+' + (selGrip ? rf(selGrip.t === 'L' ? U.largeGrip.cost : U.smallGrip.cost) : 0) + ')</button>' +
+    '<div class="note">Small grip: covers ' + Math.round(U.smallGrip.cover * 100) + '% of the pen, slows the flick ' + Math.round(U.smallGrip.slow * 100) + '%. Large grip: covers ' + Math.round(U.largeGrip.cover * 100) + '%, slows it ' + Math.round(U.largeGrip.slow * 100) + '%. A grip pulls the pen sideways at the spot where it is attached, so that part of the pen swings. Move the grip to change the drift.</div>';
+  const buy = (cost, fn) => { if (save.coins < cost) return; save.coins -= cost; fn(); persist(); refreshGarage(); snd(700, .1, .2); };
+  const add = (t, cost) => buy(cost, () => { const g = { t, pos: 0 }; P.grips.push(g); selGrip = g; });
+  if ($('uS')) $('uS').onclick = () => add('S', U.smallGrip.cost);
+  if ($('uL')) $('uL').onclick = () => add('L', U.largeGrip.cost);
+  $('uW').onclick = () => buy(U.weight.cost, () => { P.weight++; });
+  $('uWd').onclick = () => { if (P.weight > 0) { P.weight--; save.coins += rf(U.weight.cost); persist(); refreshGarage(); } };
+  $('uR').onclick = () => { if (!selGrip) return; const i = P.grips.indexOf(selGrip); if (i >= 0) { save.coins += rf(selGrip.t === 'L' ? U.largeGrip.cost : U.smallGrip.cost); P.grips.splice(i, 1); selGrip = null; persist(); refreshGarage(); } };
+  const sw = $('swatches'); sw.innerHTML = '';
+  for (const col of SWATCHES) { const b = document.createElement('button'); b.style.background = col; b.setAttribute('aria-label', 'Colour ' + col); if (col.toLowerCase() === P.color.toLowerCase()) b.className = 'sel'; b.onclick = () => { P.color = col; persist(); refreshGarage(); }; sw.appendChild(b); }
+  drawPreview();
+}
+$('pName').oninput = e => { save.name = e.target.value.slice(0, 12); persist(); };
+$('pColor').oninput = e => { save.pen.color = e.target.value; persist(); drawPreview(); };
+let gDrag = null;
+function prevX(e) { const r = prev.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * prev.width, y: (e.clientY - r.top) / r.height * prev.height }; }
+prev.addEventListener('pointerdown', e => {
+  const q = prevX(e), L = CFG.pen.length, U = CFG.upgrades; let best = null, bd = 1e9;
+  for (const g of save.pen.grips) { const cov = (g.t === 'L' ? U.largeGrip.cover : U.smallGrip.cover) * L * PREV_SCALE, gx = prev.width / 2 + g.pos * L * PREV_SCALE, d = Math.abs(q.x - gx); if (d < cov / 2 + 14 && d < bd) { best = g; bd = d; } }
+  selGrip = best; gDrag = best ? e.pointerId : null;
+  if (best) try { prev.setPointerCapture(e.pointerId); } catch (err) {}
+  refreshGarage(); e.preventDefault();
+});
+prev.addEventListener('pointermove', e => {
+  if (gDrag !== e.pointerId || !selGrip) return;
+  const q = prevX(e), L = CFG.pen.length, U = CFG.upgrades, cov = selGrip.t === 'L' ? U.largeGrip.cover : U.smallGrip.cover;
+  const pos = (q.x - prev.width / 2) / (L * PREV_SCALE), lim = 0.5 - cov / 2 - 0.02;
+  selGrip.pos = clamp(pos, -lim, lim); drawPreview();
+});
+const endG = () => { if (gDrag !== null) { gDrag = null; persist(); } };
+prev.addEventListener('pointerup', endG); prev.addEventListener('pointercancel', endG);
+
+/* ---------- playgrounds ---------- */
+function refreshGrounds() {
+  $('pCoins').textContent = save.coins;
+  const list = $('pgList'); list.innerHTML = '';
+  const nextLocked = CFG.playgrounds.findIndex((p, i) => !save.unlocked.includes(i));
+  CFG.playgrounds.forEach((pg, i) => {
+    const open = save.unlocked.includes(i), el = document.createElement('div');
+    el.className = 'card' + (open && save.pg === i ? ' sel' : '');
+    const cv = document.createElement('canvas'); cv.width = 240; cv.height = 156;
+    const t = tableCanvas(pg), cc = cv.getContext('2d'); cc.drawImage(t.cv, 0, 0, t.cv.width, t.cv.height, 0, 0, 240, 156);
+    const info = document.createElement('div'); info.className = 'info';
+    info.innerHTML = '<b>' + (i + 1) + '. ' + pg.name + '</b><small>' + pg.feel + '</small>';
+    const btn = document.createElement('button'); btn.className = 'btn small';
+    if (open) { btn.textContent = save.pg === i ? 'Selected' : 'Play here'; btn.disabled = save.pg === i; btn.onclick = () => { save.pg = i; persist(); refreshGrounds(); }; btn.classList.add('green'); }
+    else if (i === nextLocked) { btn.textContent = 'Unlock for ' + pg.unlock + ' coins'; btn.disabled = save.coins < pg.unlock; btn.onclick = () => { if (save.coins >= pg.unlock) { save.coins -= pg.unlock; save.unlocked.push(i); save.pg = i; persist(); refreshGrounds(); snd(800, .2, .25); } }; }
+    else { btn.textContent = 'Locked (unlock the one before)'; btn.disabled = true; }
+    info.appendChild(btn); el.appendChild(cv); el.appendChild(info); list.appendChild(el);
+  });
+}
+
+/* ---------- admin ---------- */
+$('aEnter').onclick = () => {
+  if ($('aPin').value === String(CFG.adminPin)) {
+    $('aLock').classList.add('hidden'); $('aBody').classList.remove('hidden');
+    $('aText').value = JSON.stringify(CFG, null, 2); $('aCoins').value = save.coins; $('aMsg').textContent = '';
+  } else { $('aPin').value = ''; $('aPin').placeholder = 'Wrong PIN, try again'; }
+};
+$('aSave').onclick = () => {
+  try {
+    const parsed = JSON.parse($('aText').value);
+    const next = merge(DEFAULT_CONFIG, parsed);
+    if (!Array.isArray(next.playgrounds) || !next.playgrounds.length) throw new Error('playgrounds must be a list with at least one playground');
+    CFG = next;
+    if (net.user && net.admin) netSend({ t: 'cfg', cfg: parsed }); else sset(KEY_CFG, JSON.stringify(CFG));
+    for (const k in tableCache) delete tableCache[k];
+    $('aMsg').textContent = 'Saved. The new settings are live.'; $('aMsg').className = 'note good';
+  } catch (err) { $('aMsg').textContent = 'Could not save: ' + err.message; $('aMsg').className = 'note badc'; }
+};
+$('aReset').onclick = () => { sdel(KEY_CFG); CFG = DEFAULT_CONFIG; for (const k in tableCache) delete tableCache[k]; $('aText').value = JSON.stringify(CFG, null, 2); $('aMsg').textContent = 'Back to the default settings.'; $('aMsg').className = 'note good'; };
+$('aSetCoins').onclick = () => { save.coins = Math.max(0, parseInt($('aCoins').value, 10) || 0); persist(); $('aMsg').textContent = 'Coins set to ' + save.coins + '.'; $('aMsg').className = 'note good'; };
+$('aWipe').onclick = () => { save = defaultSave(); persist(); $('aCoins').value = save.coins; $('aMsg').textContent = 'Your progress was reset.'; $('aMsg').className = 'note good'; };
+
+/* ============================================================
+   ONLINE PLAY  (needs server.js; the host phone runs the physics)
+   ============================================================ */
+function netSend(o) { const w = net.ws; if (w && w.readyState === 1) { try { w.send(JSON.stringify(o)); } catch (e) {} } }
+function netConnect(cb) {
+  if (net.ws && net.ws.readyState === 1) return cb(true);
+  if (!/^https?:$/.test(location.protocol)) return cb(false);
+  let done = false; const fin = ok => { if (!done) { done = true; cb(ok); } };
+  try {
+    const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+    net.ws = ws;
+    const to = setTimeout(() => { fin(false); try { ws.close(); } catch (e) {} }, 5000);
+    ws.onopen = () => { clearTimeout(to); fin(true); const t = sget(KEY_TOKEN); if (t && !net.user) netSend({ t: 'token', token: t }); };
+    ws.onerror = () => { clearTimeout(to); fin(false); };
+    ws.onclose = () => { clearTimeout(to); fin(false); if (net.ws === ws) onNetClosed(); };
+    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (err) { return; } onNetMsg(m); };
+  } catch (e) { fin(false); }
+}
+function ensureNet() {
+  $('oMsg').textContent = '';
+  if (net.ws && net.ws.readyState === 1) { $('oNote').textContent = ''; return; }
+  $('oNote').textContent = 'Connecting...';
+  netConnect(ok => {
+    if (screenName !== 'online') return;
+    if (!ok) { $('oNote').textContent = 'Online play is not available here. It needs the Pen Fight server (see README.md). You can still play on one device.'; $('oAuth').classList.add('hidden'); $('oLobby').classList.add('hidden'); return; }
+    $('oNote').textContent = '';
+    refreshOnline();
+  });
+}
+function onNetClosed() {
+  const was = net.user;
+  net.ws = null; net.user = null; net.admin = false; net.room = null; net.players = [];
+  if (was) { save = loadLocalSave(); }
+  if (G && G.mode === 'online') { showScreen('online'); $('oMsg').textContent = 'The connection was lost.'; }
+  else if (screenName === 'online') { refreshOnline(); $('oNote').textContent = 'The connection was lost. Go back and open Play Online again.'; }
+}
+function leaveRoom() { if (net.room) netSend({ t: 'leave' }); net.room = null; net.players = []; net.guest = null; }
+function refreshOnline() {
+  const connected = net.ws && net.ws.readyState === 1;
+  $('oAuth').classList.toggle('hidden', !connected || !!net.user);
+  $('oLobby').classList.toggle('hidden', !net.user || !!net.room);
+  $('oWait').classList.toggle('hidden', !net.room);
+  if (net.user) { $('oHello').textContent = 'Hi ' + net.user + (net.admin ? ' (admin)' : '') + '  \u00B7  ' + net.points + ' pts'; $('oCoins').textContent = save.coins; }
+  if (net.room) { $('oCode').textContent = net.room; $('oPlayers').textContent = net.players.join('   vs   ') + (net.players.length < 2 ? '   (waiting for a friend...)' : ''); }
+}
+function onNetMsg(m) {
+  switch (m.t) {
+    case 'auth':
+      if (!m.ok) { if (m.silent) sdel(KEY_TOKEN); else $('oMsg').textContent = m.error || 'Login failed.'; return; }
+      net.user = m.name; net.admin = !!m.admin; net.points = m.points | 0; sset(KEY_TOKEN, m.token);
+      if (m.cfg) { CFG = merge(DEFAULT_CONFIG, m.cfg); for (const k in tableCache) delete tableCache[k]; }
+      save = merge(defaultSave(), m.profile || save);
+      if (!Array.isArray(save.unlocked) || !save.unlocked.includes(0)) save.unlocked = [0];
+      $('oMsg').textContent = ''; $('oPass').value = ''; refreshOnline(); return;
+    case 'pts':
+      net.points = m.points | 0;
+      if (m.delta > 0 && G) floatText(G.tr.x + G.tr.w / 2, G.tr.y + G.tr.h / 2 - 10, '+' + m.delta + ' point' + (m.delta > 1 ? 's' : ''), false);
+      if (screenName === 'result' && G && G.mode === 'online') $('rPts').textContent = 'Leaderboard points: ' + net.points;
+      return;
+    case 'lb': renderBoard(m); return;
+    case 'err': $('oMsg').textContent = m.msg || 'Something went wrong.'; return;
+    case 'cfg': if (!G) { CFG = merge(DEFAULT_CONFIG, m.cfg); for (const k in tableCache) delete tableCache[k]; } return;
+    case 'room':
+      net.room = m.code; net.you = m.you; net.players = m.players; $('oMsg').textContent = '';
+      if (!G) refreshOnline();
+      if (net.you === 1 && m.players.length === 2) netSend({ t: 'relay', d: { k: 'hello', pen: save.pen } });   // the friend sends their pen to the host
+      return;
+    case 'closed':
+      net.room = null; net.players = [];
+      if (G && G.mode === 'online') { showScreen('online'); $('oMsg').textContent = 'Your friend left the room.'; }
+      else if (screenName === 'online') { refreshOnline(); $('oMsg').textContent = 'The room was closed.'; }
+      else if (screenName === 'result') { showScreen('online'); $('oMsg').textContent = 'Your friend left the room.'; }
+      return;
+    case 'peer': onPeer(m.d || {}); return;
+  }
+}
+function cleanPen(o) {
+  o = o || {}; const U = CFG.upgrades; let nS = 0, nL = 0; const grips = [];
+  for (const g of (Array.isArray(o.grips) ? o.grips : []).slice(0, 6)) {
+    const t = g && g.t === 'L' ? 'L' : 'S';
+    if (t === 'L' ? nL++ >= U.largeGrip.max : nS++ >= U.smallGrip.max) continue;
+    grips.push({ t, pos: clamp(+g.pos || 0, -0.45, 0.45) });
+  }
+  return { color: /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#3a86ff', grips, weight: clamp(parseInt(o.weight, 10) || 0, 0, U.weight.max) };
+}
+function startOnlineHost() {
+  net.rem = { me: false, peer: false };
+  const pgi = chosenPlayground(), foe = net.guest || cleanPen({});
+  const pens = [savedPen(), makePen(foe.color.toLowerCase() === save.pen.color.toLowerCase() ? '#2ec4b6' : foe.color, foe.grips, foe.weight)];
+  const defs = pens.map(p => ({ color: p.color, grips: p.grips, weight: p.weight }));
+  buildMatch({ mode: 'online', pgi, pens, names: net.players.slice(), me: 0 });
+  G.matchId = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  netSend({ t: 'relay', d: { k: 'start', m: G.matchId, cfg: CFG, pgi, names: net.players, pens: defs } });
+  startRound();
+}
+function startOnlineGuest(m) {
+  net.rem = { me: false, peer: false };
+  if (!net.cfgBackup) net.cfgBackup = CFG;
+  CFG = merge(DEFAULT_CONFIG, m.cfg || {});
+  const pens = (m.pens || []).map(p => { const c = cleanPen(p); return makePen(c.color, c.grips, c.weight); });
+  if (pens.length !== 2) return;
+  buildMatch({ mode: 'online', pgi: clamp(m.pgi | 0, 0, CFG.playgrounds.length - 1), pens, names: (m.names || ['Host', 'You']).map(n => String(n).slice(0, 16)), me: 1, remote: true });
+  G.matchId = String(m.m || '').slice(0, 40);
+  for (const p of G.pens) { p.x = G.tr.x + G.tr.w / 2; p.y = G.tr.y + G.tr.h / 2; p.tx = undefined; }
+  say('Waiting for the host...');
+}
+function tryRematch() { if (net.rem.me && net.rem.peer && net.you === 0 && net.room) startOnlineHost(); }
+function onPeer(m) {
+  const g = G;
+  switch (m.k) {
+    case 'hello': if (net.you === 0 && !g) { net.guest = cleanPen(m.pen); startOnlineHost(); } return;
+    case 'start': startOnlineGuest(m); return;
+    case 'rematch': net.rem.peer = true; tryRematch(); return;
+  }
+  if (!g || g.mode !== 'online') return;
+  if (!g.remote) {                                                  // host side: only the friend's flick matters
+    if (m.k === 'flick' && g.phase === 'aim' && g.turn === 1) {
+      const dx = +m.dx, dy = +m.dy, l = Math.hypot(dx, dy);
+      if (l > 0.1) doFlick(dx / l, dy / l, clamp(+m.power || 0, 0, 1), clamp(+m.s || 0, -0.5, 0.5));
+    }
+    return;
+  }
+  switch (m.k) {                                                    // friend side: show what the host says
+    case 'snap': applySnap(m); break;
+    case 'banner': banner(String(m.text || '').slice(0, 60)); break;
+    case 'round': creditRound(m.winner | 0, m.n | 0); break;
+    case 'draw': say('Both pens fell! Replay the round.'); break;
+    case 'match': endMatch(m.winner | 0); break;
+    case 'hit': snd(140 + Math.min(300, (+m.v || 0) * .3), .1, Math.min(.35, .08 + (+m.v || 0) / 2500), 'sawtooth'); break;
+  }
+}
+function netTick(g, dt) {                                           // host: send the table to the friend ~30 times a second while pens move
+  g.snapT += dt;
+  const key = g.phase + '|' + g.turn + '|' + g.round + '|' + g.scores.join(',');
+  const fast = g.phase === 'fly' || g.phase === 'ending' || g.phase === 'roundEnd';
+  if (key !== g.lastKey || g.snapT >= (fast ? 0.033 : 0.4)) {
+    g.snapT = 0; g.lastKey = key;
+    netSend({ t: 'relay', d: { k: 'snap', ph: g.phase, tn: g.turn, sc: g.scores, rd: g.round,
+      p: g.pens.map(p => [+p.x.toFixed(1), +p.y.toFixed(1), +p.a.toFixed(3), p.falling ? 1 : 0, +p.fallT.toFixed(2), p.fallen ? 1 : 0]) } });
+  }
+}
+function applySnap(m) {
+  const g = G; if (!g || !g.remote || !Array.isArray(m.p) || m.p.length !== 2) return;
+  const key = m.ph + '|' + m.tn;
+  g.phase = m.ph === 'matchEnd' ? g.phase : m.ph; g.turn = m.tn | 0; g.scores = m.sc; g.round = m.rd;
+  m.p.forEach((q, i) => { const p = g.pens[i]; p.tx = q[0]; p.ty = q[1]; p.ta = q[2]; p.falling = !!q[3]; p.fallT = q[4]; p.fallen = !!q[5]; if (p.snap === undefined) p.snap = true; });
+  if (key !== g.lastKey) { g.lastKey = key; if (g.phase === 'aim') promptTurn(); else say(''); }
+  updateHud();
+}
+function lerpRemote(g, dt) {
+  const f = 1 - Math.exp(-dt * 22);
+  for (const p of g.pens) {
+    if (p.tx === undefined) continue;
+    if (g.phase === 'aim' || p.snap) { p.x = p.tx; p.y = p.ty; p.a = p.ta; p.snap = false; continue; }
+    p.x += (p.tx - p.x) * f; p.y += (p.ty - p.y) * f;
+    let da = p.ta - p.a; da = Math.atan2(Math.sin(da), Math.cos(da)); p.a += da * f;
+  }
+}
+function refreshBoard() {
+  $('bNote').textContent = 'Loading...';
+  netConnect(ok => {
+    if (screenName !== 'board') return;
+    if (!ok) { $('bNote').textContent = 'The leaderboard needs the Pen Fight server (see README.md).'; $('bRows').innerHTML = ''; $('bMe').textContent = ''; return; }
+    netSend({ t: 'lb' });
+  });
+}
+function renderBoard(m) {
+  if (screenName !== 'board' || !Array.isArray(m.rows)) return;
+  const medals = ['\u{1F947}', '\u{1F948}', '\u{1F949}'], tb = $('bRows'); tb.innerHTML = '';
+  $('bNote').textContent = m.rows.length ? '' : 'Nobody has played an online match yet. Be the first!';
+  m.rows.forEach((r, i) => {
+    const tr = document.createElement('tr'); if (net.user && r.n === net.user) tr.className = 'me';
+    const cells = [medals[i] || String(i + 1), r.n, String(r.p), r.mw + ' - ' + r.ml];
+    cells.forEach((t, k) => { const td = document.createElement('td'); td.textContent = t; if (k === 0) td.className = 'r'; if (k === 1) td.className = 'n'; tr.appendChild(td); });
+    tb.appendChild(tr);
+  });
+  $('bMe').textContent = m.me ? (m.me.rank ? 'You are number ' + m.me.rank + ' of ' + m.total + ' with ' + m.me.points + ' points.' : 'Play an online match to get on the board.') : (net.user ? '' : 'Log in (Play Online) to see your own rank.');
+}
+$('bRefresh').onclick = refreshBoard;
+setInterval(() => { if (screenName === 'board' && net.ws && net.ws.readyState === 1) netSend({ t: 'lb' }); }, 8000);
+$('oLogin').onclick = () => { $('oMsg').textContent = ''; netSend({ t: 'login', u: $('oUser').value.trim(), p: $('oPass').value }); };
+$('oReg').onclick = () => { $('oMsg').textContent = ''; netSend({ t: 'register', u: $('oUser').value.trim(), p: $('oPass').value, profile: save }); };
+$('oCreate').onclick = () => netSend({ t: 'create' });
+$('oJoin').onclick = () => netSend({ t: 'join', code: $('oCode2').value.trim() });
+$('oLeave').onclick = () => { leaveRoom(); refreshOnline(); };
+$('oLogout').onclick = () => {
+  netSend({ t: 'logout', token: sget(KEY_TOKEN) }); sdel(KEY_TOKEN);
+  const w = net.ws; net.ws = null; try { w && w.close(); } catch (e) {}
+  net.user = null; net.admin = false; net.room = null; save = loadLocalSave(); showScreen('online');
+};
+
+/* ============================================================
+   MAIN LOOP
+   ============================================================ */
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (G) update(dt);
+  render();
+  requestAnimationFrame(frame);
+}
+window.addEventListener('resize', layout);
+layout(); showScreen('menu'); requestAnimationFrame(frame);
+window.PenFight = { get net() { return net; }, get G() { return G; }, get CFG() { return CFG; }, get save() { return save; }, startMatch, update, render, stepWorld, makePen, npcDecide, applyFlick, doFlick, tableRect, layout, showScreen };
+})();
+</script>
+</body>
+</html>
